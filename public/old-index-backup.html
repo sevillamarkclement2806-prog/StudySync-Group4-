@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudySync</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+<style>
+:root{--bg:#f7f7f7;--card:#fff;--ln:#e6e6e6;--tx:#222;--mu:#777;--dk:#222;--er:#d33;--ok:#2a9d5c;--wn:#c77700}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,"Segoe UI",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}.mu{color:var(--mu);font-size:13px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:6px;background:#fff;font:inherit;color:var(--tx)}
+input[type=datetime-local]{cursor:pointer}
+label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--dk);color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600}
+.btn.sm{padding:5px 12px;font-size:13px;background:#fff;color:var(--tx);border:1px solid var(--ln)}
+.btn.red{color:var(--er)}
+.err{color:var(--er);font-size:13px;min-height:20px;margin-top:6px}
+/* auth */
+.auth{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}
+.auth .l{background:#e8e8e8;padding:60px 56px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.auth h1{font-size:34px;line-height:1.2}
+.feat{background:#f1f1f1;border:1px solid var(--ln);border-radius:8px;padding:12px 16px;margin-top:10px;max-width:420px}
+.feat b{display:block}.auth .r{background:#fff;padding:60px 56px;display:flex;flex-direction:column;justify-content:center;max-width:560px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#eee;border-radius:6px;padding:3px;margin:18px 0 8px}
+.tabs button{border:0;background:none;padding:8px;border-radius:5px;font-weight:600}.tabs .on{background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* app */
+.shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:#fff;border-right:1px solid var(--ln);padding:20px 14px}
+.logo{font-size:18px;font-weight:700;padding:0 8px 18px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:9px 10px;border-radius:6px;margin-bottom:2px;color:#444}
+.nav.on{background:#eee;color:var(--tx);font-weight:600}.nav .n{margin-left:auto;background:#eee;border-radius:99px;font-size:12px;padding:0 8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--ln)}
+.chip{border:1px solid var(--ln);border-radius:6px;padding:5px 12px;font-size:13px;background:#fff}
+main{padding:22px 24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:16px}
+.stats .box b{font-size:30px;display:block;line-height:1.1}
+.cols{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start}.stack{display:grid;gap:16px}
+.task{border:1px solid var(--ln);border-radius:8px;padding:14px;margin-top:12px}
+.task .t{font-weight:600}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.tag{background:#eee;border-radius:4px;padding:1px 8px;font-size:12px}
+.badge{border-radius:4px;padding:3px 9px;font-size:12px;font-weight:600;background:#fff3dc;color:var(--wn)}.badge.od{background:#fde4e4;color:var(--er)}.badge.ok{background:#dff3e8;color:var(--ok)}
+.row select{width:auto;padding:5px 8px}
+.bar{height:8px;background:#eee;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--dk)}
+.sub{display:grid;grid-template-columns:60px 1fr 40px;gap:8px;align-items:center;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--ln)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:9}
+#toast div{background:var(--dk);color:#fff;padding:10px 16px;border-radius:8px}
+@media(max-width:860px){.auth,.shell,.cols{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}aside{border-right:0}.auth .l{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div><div id="toast"></div>
+<script>
+let tok='',me=null,mode='login',view='dashboard',courses=[],subs=[],avail=[],tasks=[],rems=[],showForm=false;
+try{tok=sessionStorage.getItem('ss_tok')||''}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const D=s=>new Date(String(s).replace(' ','T'));
+const fmt=s=>D(s).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+const toast=m=>{const d=document.createElement('div');d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),5000)};
+const LOGO=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px;margin-right:8px"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>`;
+const ST={1:'Pending',2:'In Progress',3:'Completed'};
+
+async function api(method,url,body){
+ const r=await fetch('/api'+url,{method,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){if(r.status===401&&url!=='/auth/login'){setTok('');me=null}throw new Error(d.error||'Something went wrong.')}
+ return d}
+function setTok(t){tok=t;try{t?sessionStorage.setItem('ss_tok',t):sessionStorage.removeItem('ss_tok')}catch(e){}}
+async function reload(){
+ let m;[m,avail,subs,tasks,rems]=await Promise.all([api('GET','/me'),api('GET','/subjects/available'),api('GET','/my-subjects'),api('GET','/tasks'),api('GET','/reminders')]);me=m}
+const act=async fn=>{try{await fn();await reload();render()}catch(e){toast(e.message)}};
+
+/* ---------- auth screen (Figma 01 / 02) ---------- */
+function authView(){const reg=mode==='register';
+ return `<div class="auth"><div class="l"><div><div class="logo" style="padding:0 0 30px">${LOGO}StudySync</div>
+ <h1>Your academic work.<br>All in one place.</h1><p class="mu" style="margin-top:14px;max-width:420px">A student academic task &amp; deadline tracking system. Organize subjects, track assignments and never miss a deadline again.</p></div>
+ <div><div class="feat"><b>Subjects &amp; Tasks</b><span class="mu">Register subjects and add tasks under each one.</span></div>
+ <div class="feat"><b>Deadline tracking</b><span class="mu">Track Pending, In Progress and Completed tasks.</span></div>
+ <div class="feat"><b>Reminders</b><span class="mu">Get notified before a task is due.</span></div></div></div>
+ <div class="r"><h2 style="font-size:24px">${reg?'Create your account':'Welcome to StudySync'}</h2><p class="mu">${reg?'Start organizing your academic workload.':'Log in to manage your tasks and deadlines.'}</p>
+ <div class="tabs"><button class="${reg?'':'on'}" onclick="mode='login';render()">Log in</button><button class="${reg?'on':''}" onclick="mode='register';loadCourses()">Register</button></div>
+ ${reg?`<div class="two"><div><label>First name</label><input id="fn" placeholder="First name"></div><div><label>Last name</label><input id="ln" placeholder="Last name"></div></div>`:''}
+ <label>Email</label><input id="em" type="email" placeholder="Enter your email">
+ <label>Password</label><input id="pw" type="password" placeholder="${reg?'At least 6 characters':'Enter your password'}" onkeydown="if(event.key==='Enter')${reg?'doReg()':'doLogin()'}">
+ ${reg?`<label>Course</label><select id="co"><option value="">${courses.length?'Select your course':'Courses could not be loaded'}</option>${courses.map(c=>`<option value="${c.Course_ID}">${esc(c.Course_Code)} – ${esc(c.Course_Name)}</option>`).join('')}</select><p class="mu" style="margin-top:4px">Each student belongs to exactly one course.</p>`:''}
+ <p class="err" id="err"></p><button class="btn" style="width:100%" onclick="${reg?'doReg()':'doLogin()'}">${reg?'Create account':'Log in'}</button></div></div>`}
+async function doLogin(){try{const d=await api('POST','/auth/login',{email:$('em').value,password:$('pw').value});setTok(d.token);await reload();render()}catch(e){$('err').textContent=e.message}}
+async function doReg(){try{const d=await api('POST','/auth/register',{firstName:$('fn').value,lastName:$('ln').value,email:$('em').value,password:$('pw').value,courseId:+$('co').value});setTok(d.token);await reload();render()}catch(e){$('err').textContent=e.message}}
+async function loadCourses(){try{courses=await api('GET','/courses')}catch(e){courses=[];toast('Cannot load courses: '+e.message)}render()}
+function logout(){me=null;setTok('');mode='login';render()}
+
+/* ---------- app shell (Figma 03) ---------- */
+const NAV=[['dashboard','⌂','Dashboard'],['tasks','☑','My Tasks'],['subjects','▤','My Subjects'],['reminders','🔔','Reminders'],['database','▦','Database'],['profile','○','Profile']];
+function render(){
+ if(!me){$('app').innerHTML=authView();return}
+ const unsent=rems.filter(r=>!r.Is_Sent).length;
+ $('app').innerHTML=`<div class="shell"><aside><div class="logo">${LOGO}StudySync</div>
+ ${NAV.map(n=>`<button class="nav ${view===n[0]?'on':''}" onclick="view='${n[0]}';showForm=false;render()">${n[1]} ${n[2]}${n[0]==='reminders'&&unsent?`<span class="n">${unsent}</span>`:''}</button>`).join('')}</aside>
+ <div><div class="head"><h2>${NAV.find(n=>n[0]===view)[2]}</h2><div class="row" style="margin:0"><span class="chip">🕒 ${new Date().toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</span><button class="btn sm" onclick="logout()">Log out</button></div></div>
+ <main>${({dashboard,tasks:tasksView,subjects:subjectsView,reminders:remindersView,database:databaseView,profile:profileView})[view]()}</main></div></div>`}
+
+function stat(t){const done=t.Status_ID===3,d=D(t.Due_Date);return done?['Completed','ok']:d<new Date()?['Overdue','od']:d-new Date()<2*864e5?['Due soon','']:null}
+function taskCard(t){const b=stat(t);
+ return `<div class="task"><div class="t">${esc(t.Task_Title)}</div><p class="mu">${esc(t.Task_Description||'')}</p>
+ <div class="row"><span class="tag">${esc(t.Subject_Code)}</span><span class="mu">📅 ${fmt(t.Due_Date)}</span></div>
+ <div class="row">${b?`<span class="badge ${b[1]}">${b[0]}</span>`:''}<select onchange="setStatus(${t.Academic_Task_ID},this.value)">${[1,2,3].map(i=>`<option value="${i}" ${i===t.Status_ID?'selected':''}>${ST[i]}</option>`).join('')}</select>
+ <span class="mu">${t.Reminder_Count} 🔔</span><button class="btn sm red" onclick="delTask(${t.Academic_Task_ID})">Delete</button></div></div>`}
+
+function dashboard(){
+ const n=i=>tasks.filter(t=>t.Status_ID===i).length,over=tasks.filter(t=>t.Status_ID!==3&&D(t.Due_Date)<new Date()).length,pct=tasks.length?Math.round(n(3)/tasks.length*100):0;
+ const open=tasks.filter(t=>t.Status_ID!==3);
+ return `<h2 style="font-size:20px">Hi ${esc(me.Student_FirstName)} — ${esc(me.Course_Name)}</h2><p class="mu">${subs.length} subjects · ${tasks.length} tasks</p>
+ <div class="stats">${[['Pending',n(1)],['In Progress',n(2)],['Completed',n(3)],['Overdue',over]].map(s=>`<div class="box"><b>${s[1]}</b><span class="mu">${s[0]}</span></div>`).join('')}</div>
+ <div class="cols"><div class="box"><div class="row" style="justify-content:space-between;margin:0"><h3>🕒 Up next</h3><a href="#" class="mu" onclick="view='tasks';render();return false">All tasks →</a></div><p class="mu">Earliest deadline first</p>
+ ${open.length?open.slice(0,5).map(taskCard).join(''):'<p class="mu" style="margin-top:12px">Nothing due. Add a task in My Tasks.</p>'}</div>
+ <div class="stack"><div class="box"><h3>Overall progress</h3><div class="bar" style="margin:12px 0 6px"><i style="width:${pct}%"></i></div><p class="mu">${pct}% of tasks completed</p></div>
+ <div class="box"><h3>Tasks per subject</h3>${subs.length?subs.map(s=>{const c=tasks.filter(t=>t.Student_Subject_ID===s.Student_Subject_ID),d=c.filter(t=>t.Status_ID===3).length;return `<div class="sub"><span>${esc(s.Subject_Code)}</span><div class="bar"><i style="width:${c.length?d/c.length*100:0}%"></i></div><span class="mu">${d}/${c.length}</span></div>`}).join(''):'<p class="mu">No subjects yet.</p>'}</div>
+ <div class="box"><h3>🔔 Recent reminders</h3>${rems.length?rems.slice(0,4).map(r=>`<p style="margin-top:10px"><b>${esc(taskTitle(r.Academic_Task_ID))}</b><br><span class="mu">${fmt(r.Reminder_Date)}</span></p>`).join(''):'<p class="mu">No reminders.</p>'}</div></div></div>`}
+const taskTitle=id=>(tasks.find(t=>t.Academic_Task_ID===id)||{}).Task_Title||'Task';
+
+function tasksView(){
+ const form=showForm?`<div class="box" style="margin-bottom:14px"><h3>New task</h3>${subs.length?`<div class="two"><div><label>Subject</label><select id="ts">${subs.map(s=>`<option value="${s.Student_Subject_ID}">${esc(s.Subject_Code)} – ${esc(s.Subject_Name)}</option>`).join('')}</select></div><div><label>Due date</label><input id="td" type="datetime-local"></div></div>
+ <label>Title</label><input id="tt"><label>Description (optional)</label><textarea id="tx" rows="2"></textarea>
+ <label style="font-weight:400"><input id="tr" type="checkbox" checked style="width:auto"> Remind me 1 day before it’s due</label><button class="btn" style="margin-top:10px" onclick="addTask()">Save task</button>`:'<p class="mu">Register for a subject in My Subjects first.</p>'}</div>`:'';
+ return `<div class="row" style="justify-content:flex-end;margin:0 0 12px"><button class="btn" onclick="showForm=!showForm;render()">+ Add task</button></div>${form}
+ <div class="box">${tasks.length?tasks.map(taskCard).join('').replace('margin-top:12px',''):'<p class="mu">No tasks yet.</p>'}</div>`}
+
+function subjectsView(){
+ const reg=avail.filter(a=>a.Registered),off=avail.filter(a=>!a.Registered);
+ const row=(a,btn)=>`<div class="row" style="justify-content:space-between"><span><b>${esc(a.Subject_Code)}</b> ${esc(a.Subject_Name)} <span class="mu">(${a.Units} units)</span> <span class="tag">${esc(a.Subject_Type)}</span></span>${btn}</div>`;
+ return `<div class="box"><h3>Registered subjects</h3>${subs.length?subs.map(s=>row(s,`<button class="btn sm red" onclick="dropSub(${s.Student_Subject_ID})">Drop</button>`)).join(''):'<p class="mu" style="margin-top:8px">None yet. Register from the list below.</p>'}</div>
+ <div class="box" style="margin-top:14px"><h3>Offered for ${esc(me.Course_Code)}</h3>${off.length?off.map(a=>row(a,`<button class="btn sm" onclick="addSub(${a.Course_Subject_ID})">Register</button>`)).join(''):'<p class="mu" style="margin-top:8px">You registered for every subject offered.</p>'}</div>`}
+
+function remindersView(){
+ return `<div class="box"><h3>Add a reminder</h3>${tasks.length?`<div class="two"><div><label>Task</label><select id="rt">${tasks.map(t=>`<option value="${t.Academic_Task_ID}">${esc(t.Task_Title)}</option>`).join('')}</select></div><div><label>Date &amp; time</label><input id="rd" type="datetime-local"></div></div>
+ <label>Message (optional)</label><input id="rm"><button class="btn" style="margin-top:10px" onclick="addRem()">Add reminder</button>`:'<p class="mu">Create a task first.</p>'}</div>
+ <div class="box" style="margin-top:14px"><h3>All reminders</h3>${rems.length?rems.map(r=>`<div class="row" style="justify-content:space-between"><span><b>${esc(taskTitle(r.Academic_Task_ID))}</b><br><span class="mu">${fmt(r.Reminder_Date)} ${esc(r.Reminder_Message||'')}</span></span><span class="row" style="margin:0"><span class="badge ${r.Is_Sent?'ok':''}">${r.Is_Sent?'Sent':'Scheduled'}</span><button class="btn sm red" onclick="delRem(${r.Reminder_ID})">Remove</button></span></div>`).join(''):'<p class="mu" style="margin-top:8px">No reminders.</p>'}</div>`}
+
+function databaseView(){
+ const T=(name,cols,rows)=>`<div class="box" style="margin-bottom:14px;overflow:auto"><h3>${name} <span class="mu">(${rows.length} rows)</span></h3><table><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+ return `<p class="mu" style="margin-bottom:12px">Live rows from the MySQL <b>studysync</b> database (your own data only).</p>
+ ${T('Student_Subject',['Student_Subject_ID','Course_Subject_ID','Date_Registered'],subs.map(s=>[s.Student_Subject_ID,s.Course_Subject_ID,s.Date_Registered]))}
+ ${T('Academic_Task',['Academic_Task_ID','Student_Subject_ID','Task_ID','Task_Title','Due_Date'],tasks.map(t=>[t.Academic_Task_ID,t.Student_Subject_ID,t.Status_ID,t.Task_Title,t.Due_Date]))}
+ ${T('Reminder',['Reminder_ID','Academic_Task_ID','Reminder_Date','Is_Sent'],rems.map(r=>[r.Reminder_ID,r.Academic_Task_ID,r.Reminder_Date,r.Is_Sent]))}`}
+
+function profileView(){
+ return `<div class="box" style="max-width:480px"><h3>${esc(me.Student_FirstName)} ${esc(me.Student_LastName)}</h3><p class="mu">${esc(me.Email)}</p><p style="margin-top:10px">Course: <b>${esc(me.Course_Code)}</b> – ${esc(me.Course_Name)}</p><p class="mu" style="margin-top:10px">Student ID ${me.Student_ID}</p></div>`}
+
+/* ---------- actions (each one calls the API, then reloads from MySQL) ---------- */
+const addSub=id=>act(()=>api('POST','/my-subjects',{courseSubjectId:id}));
+const dropSub=id=>act(()=>api('DELETE','/my-subjects/'+id));
+const setStatus=(id,v)=>act(()=>api('PATCH','/tasks/'+id+'/status',{statusId:+v}));
+const delTask=id=>confirm('Delete this task and its reminders?')&&act(()=>api('DELETE','/tasks/'+id));
+const delRem=id=>act(()=>api('DELETE','/reminders/'+id));
+const addTask=()=>act(async()=>{await api('POST','/tasks',{studentSubjectId:+$('ts').value,title:$('tt').value,description:$('tx').value,dueDate:$('td').value,addReminder:$('tr').checked});showForm=false});
+const addRem=()=>act(()=>api('POST','/tasks/'+$('rt').value+'/reminders',{reminderDate:$('rd').value,message:$('rm').value}));
+async function checkReminders(){if(!me)return;try{const d=await api('POST','/reminders/check');if(d.length){d.forEach(r=>toast('🔔 '+(r.Reminder_Message||r.Task_Title)));await reload();if(!document.activeElement.matches('input,textarea,select'))render()}}catch(e){}}
+
+// clicking anywhere on a date field (not just the calendar icon) opens the picker
+document.addEventListener('click',e=>{const i=e.target;if(i.matches&&i.matches('input[type=datetime-local]')){try{i.showPicker()}catch(x){}}});
+(async()=>{
+ try{courses=await api('GET','/courses')}catch(e){toast('Cannot reach the server. Is the backend running?')}
+ if(tok){try{await reload()}catch(e){setTok('');me=null}}
+ render();checkReminders();setInterval(checkReminders,30000)})();
+</script>
+</body>
+</html>
