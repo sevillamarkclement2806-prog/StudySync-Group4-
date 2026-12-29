@@ -245,8 +245,9 @@ app.post('/api/reminders/check', studentAuth, wrap(async (req, res) => {
 
 // Automatic worker: due reminders become durable in-app notifications without a student page open.
 async function runReminderScheduler() {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     await conn.beginTransaction();
     // Do not deliver stale alerts after a deadline has already passed or a task is complete.
     await conn.query(`UPDATE Reminder r JOIN Academic_Task at ON at.Academic_Task_ID=r.Academic_Task_ID
@@ -259,8 +260,8 @@ async function runReminderScheduler() {
       await conn.execute('UPDATE Reminder SET Is_Sent=1 WHERE Reminder_ID=? AND Is_Sent=0', [r.Reminder_ID]);
     }
     await conn.commit();
-  } catch (e) { await conn.rollback(); console.error('Reminder scheduler failed:', e.message); }
-  finally { conn.release(); }
+  } catch (e) { await conn?.rollback().catch(() => {}); console.error('Reminder scheduler failed:', e.code || e.message); }
+  finally { conn?.release(); }
 }
 
 // ---------- Dashboard ----------
