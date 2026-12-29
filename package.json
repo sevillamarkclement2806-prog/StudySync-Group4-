@@ -1,9 +1,14 @@
 {
-  "name": "studysync-backend",
-  "version": "1.0.0",
-  "description": "StudySync REST API (Express + MySQL 9)",
+  "name": "studysync",
+  "version": "1.1.0",
+  "private": true,
+  "description": "StudySync Student Task and Deadline Management System",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
+  "scripts": {
+    "start": "node server.js",
+    "create-admin": "node scripts/create-admin.js",
+    "test": "node --test"
+  },
   "dependencies": {
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
